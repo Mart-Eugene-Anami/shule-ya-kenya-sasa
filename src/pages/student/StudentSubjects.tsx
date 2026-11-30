@@ -121,14 +121,10 @@ const StudentSubjects = () => {
         }
       }
 
-      // Count classmates in the same stream
-      const { count } = await supabase
-        .from('students')
-        .select('*', { count: 'exact', head: true })
-        .eq('stream_id', student.stream_id)
-        .eq('grade_id', student.grade_id);
+      // Class size (a function, because students may only read their own record)
+      const { data: classSize } = await supabase.rpc('my_class_size');
 
-      setClassmates(count || 0);
+      setClassmates(Number(classSize) || 0);
 
     } catch (error) {
       console.error("Error fetching student info:", error);
