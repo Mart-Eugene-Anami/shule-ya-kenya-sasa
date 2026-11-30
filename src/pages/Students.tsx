@@ -35,6 +35,9 @@ interface GradeStreamGroup {
 
 const Students = () => {
   const { user } = useAuth();
+  // Only school admins (and super admins) may add, import, delete students or create their logins.
+  // The database enforces this too; hiding the buttons just avoids showing actions that would be refused.
+  const canManage = user?.role === "school_admin" || user?.role === "super_admin";
   const navigate = useNavigate();
   const [students, setStudents] = useState<Student[]>([]);
   const [search, setSearch] = useState("");
@@ -58,8 +61,8 @@ const Students = () => {
     
     try {
       setIsLoading(true);
-      const data = await getStudents(user.schoolId);
-      setStudents(data);
+      const response = await getStudents(user.schoolId);
+      setStudents(response.data);
     } catch (error) {
       console.error('Error loading students:', error);
       toast({
@@ -206,8 +209,8 @@ const Students = () => {
         <StudentToolbar
           search={search}
           onSearchChange={setSearch}
-          onAddStudent={() => setIsAddDialogOpen(true)}
-          onBulkImport={() => setIsBulkImportDialogOpen(true)}
+          onAddStudent={canManage ? () => setIsAddDialogOpen(true) : undefined}
+          onBulkImport={canManage ? () => setIsBulkImportDialogOpen(true) : undefined}
         />
         <Button
           variant="outline"
@@ -259,11 +262,19 @@ const Students = () => {
       {isLoading ? (
         <div className="text-center py-8">Loading students...</div>
       ) : (
-        <StudentTable 
-          students={visibleStudents} 
-          onDelete={handleDeleteStudent}
-          onCreateAccount={handleCreateAccount}
-        />
+        <>
+          {user?.role === "teacher" && visibleStudents.length === 0 && (
+            <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground mb-4">
+              You can see the students of the classes you teach. You have not been assigned to a class yet,
+              so there is nothing to show. Please ask your school administrator to assign you.
+            </div>
+          )}
+          <StudentTable
+            students={visibleStudents}
+            onDelete={canManage ? handleDeleteStudent : undefined}
+            onCreateAccount={canManage ? handleCreateAccount : undefined}
+          />
+        </>
       )}
 
       <AddStudentDialog
