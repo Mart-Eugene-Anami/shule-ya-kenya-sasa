@@ -133,13 +133,8 @@ const StudentDashboard = () => {
           `)
           .eq('student_id', student.id)
           .order('recorded_at', { ascending: false }),
-        // Classmates count
-        supabase
-          .from('students')
-          .select('*', { count: 'exact', head: true })
-          .eq('stream_id', student.stream_id)
-          .eq('grade_id', student.grade_id)
-          .eq('status', 'active'),
+        // Class size (a function, because students may only read their own record)
+        supabase.rpc('my_class_size'),
         // Class teacher from grade_streams
         supabase
           .from('grade_streams')
@@ -208,7 +203,7 @@ const StudentDashboard = () => {
       }
 
       // Process classmates
-      setClassmateCount(classmatesResult.count || 0);
+      setClassmateCount(Number(classmatesResult.data) || 0);
 
       // Process class teacher
       if (classTeacherResult.data) {
