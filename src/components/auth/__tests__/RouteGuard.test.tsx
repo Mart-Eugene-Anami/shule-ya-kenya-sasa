@@ -2,7 +2,7 @@
  * RouteGuard Unit Tests
  *
  * Tests the authentication/authorization state machine that protects routes:
- * - Public path handling (login, register, landing)
+ * - Public path handling (login, landing)
  * - Redirect logic for authenticated users on auth pages
  * - Unauthenticated users blocked from protected routes
  * - Role-based access control (allowedRoles enforcement)
@@ -39,6 +39,7 @@ let mockAuthValues: {
   user: any;
   session: any;
   loading: boolean;
+  profileError?: "missing_profile" | "fetch_failed" | "invalid_role" | null;
   isAuthorized: (roles?: string[]) => boolean;
 };
 
@@ -134,7 +135,7 @@ describe("RouteGuard", () => {
   // Public paths
   // =========================================================================
   describe("Public paths", () => {
-    const publicPaths = ["/", "/login", "/register", "/register/confirm", "/register/super-admin", "/access-restricted"];
+    const publicPaths = ["/", "/login", "/access-restricted"];
 
     publicPaths.forEach((path) => {
       it(`renders children on public path "${path}" without authentication`, async () => {
@@ -269,7 +270,7 @@ describe("RouteGuard", () => {
       renderGuard("/fee-management", ["school_admin", "super_admin"]);
 
       await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith("/unauthorized", { replace: true });
+        expect(mockNavigate).toHaveBeenCalledWith("/unauthorized", { replace: true, state: { reason: "role" } });
       });
     });
 
@@ -486,7 +487,7 @@ describe("RouteGuard", () => {
       renderGuard("/students");
 
       await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith("/unauthorized", { replace: true });
+        expect(mockNavigate).toHaveBeenCalledWith("/unauthorized", { replace: true, state: { reason: "no_school" } });
       });
     });
 
@@ -504,7 +505,7 @@ describe("RouteGuard", () => {
         renderGuard(path);
 
         await waitFor(() => {
-          expect(mockNavigate).toHaveBeenCalledWith("/unauthorized", { replace: true });
+          expect(mockNavigate).toHaveBeenCalledWith("/unauthorized", { replace: true, state: { reason: "no_school" } });
         });
       });
     });
@@ -529,4 +530,68 @@ describe("RouteGuard", () => {
       expect(mockClearAccessCache).toHaveBeenCalled();
     });
   });
+  // =========================================================================
+  // Signed-in users whose profile could not be loaded
+  // =========================================================================
+  describe("Signed-in user without a usable profile", () => {
+    it.each(["missing_profile", "fetch_failed", "invalid_role"] as const)(
+      "explains the problem (%s) instead of treating the user as logged out",
+      async (reason) => {
+        mockAuthValues = {
+          user: null,
+          session: { user: { id: "u1" } } as any,
+          loading: false,
+          profileError: reason,
+          isAuthorized: () => false,
+        };
+
+        renderGuard("/dashboard", ["school_admin", "teacher", "student"]);
+
+        await waitFor(() => {
+          expect(mockNavigate).toHaveBeenCalledWith("/unauthorized", { replace: true, state: { reason } });
+        });
+        expect(mockNavigate).not.toHaveBeenCalledWith("/login", expect.anything());
+      }
+    );
+
+    it("waits (does not redirect) while the profile is still loading", async () => {
+      mockAuthValues = {
+        user: null,
+        session: { user: { id: "u1" } } as any,
+        loading: false,
+        profileError: null,
+        isAuthorized: () => false,
+      };
+
+      renderGuard("/dashboard", ["school_admin"]);
+
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(screen.getByText("Loading...")).toBeInTheDocument();
+    });
+  });
+
+  // =========================================================================
+  // Roles come from the profile only, never from user_metadata
+  // =========================================================================
+  describe("user_metadata is never trusted", () => {
+    it("does not treat a student as super admin because session metadata says so", async () => {
+      const user = makeUser("student");
+      mockAuthValues = {
+        user,
+        session: { user: { id: user.id, user_metadata: { role: "super_admin" } } } as any,
+        loading: false,
+        isAuthorized: (roles?: string[]) =>
+          !roles || roles.length === 0 || roles.includes(user.role),
+      };
+
+      renderGuard("/super-admin", ["super_admin"]);
+
+      await waitFor(() => {
+        expect(mockNavigate).toHaveBeenCalledWith("/unauthorized", { replace: true, state: { reason: "role" } });
+      });
+      expect(screen.queryByText("Protected Content")).not.toBeInTheDocument();
+    });
+  });
 });
+
