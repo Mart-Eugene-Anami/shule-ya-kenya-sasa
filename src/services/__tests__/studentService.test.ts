@@ -85,6 +85,27 @@ describe("getStudents", () => {
     const result = await getStudents("sch1");
     expect(result.data).toHaveLength(0);
   });
+
+  it("returns EVERY student when there are more than the 1,000-row request limit", async () => {
+    const row = (i: number) => ({
+      id: `s${i}`, admission_no: `A${i}`, name: `Student ${i}`, grade_id: "g1", stream_id: "st1", school_id: "sch1",
+      grade: { id: "g1", name: "Grade 1", level: 1, curriculum: "cbc", school_id: "sch1" },
+      stream: { id: "st1", name: "East", grade_id: "g1" },
+    });
+    const firstPage = Array.from({ length: 1000 }, (_, i) => row(i));
+    const secondPage = Array.from({ length: 300 }, (_, i) => row(1000 + i));
+    mockSupabase._chain.order = vi.fn().mockReturnThis();
+    mockSupabase._chain.range = vi.fn()
+      .mockResolvedValueOnce({ data: firstPage, error: null, count: 1300 })
+      .mockResolvedValueOnce({ data: secondPage, error: null, count: 1300 });
+
+    const result = await getStudents("sch1");
+
+    expect(result.data).toHaveLength(1300);
+    expect(mockSupabase._chain.range).toHaveBeenNthCalledWith(1, 0, 999);
+    expect(mockSupabase._chain.range).toHaveBeenNthCalledWith(2, 1000, 1999);
+    expect(result.data[1299].admissionNo).toBe("A1299");
+  });
 });
 
 describe("createStudent", () => {
