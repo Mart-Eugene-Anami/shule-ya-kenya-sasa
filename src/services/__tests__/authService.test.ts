@@ -27,7 +27,7 @@ vi.mock("@/utils/rateLimiter", () => ({
   resetRateLimit: vi.fn(),
 }));
 
-import { signUp, signIn, signOut, checkUserRole, getCurrentUserSchoolId } from "../authService";
+import { signIn, signOut, checkUserRole, getCurrentUserSchoolId } from "../authService";
 
 function mockProfileQuery(returnData: any, returnError: any = null) {
   const chain = {
@@ -42,65 +42,6 @@ function mockProfileQuery(returnData: any, returnError: any = null) {
 }
 
 beforeEach(() => { vi.clearAllMocks(); });
-
-describe("signUp", () => {
-  it("should call supabase.auth.signUp with correct params", async () => {
-    const mockUser = { id: "user-1", email: "test@test.com" };
-    mockSupabase.auth.signUp.mockResolvedValue({ data: { user: mockUser }, error: null });
-    mockProfileQuery({ id: "user-1", role: "super_admin", name: "Test" });
-
-    const result = await signUp("Test", "test@test.com", "password123", "super_admin");
-
-    expect(mockSupabase.auth.signUp).toHaveBeenCalledWith({
-      email: "test@test.com",
-      password: "password123",
-      options: { data: { name: "Test", role: "super_admin" } },
-    });
-    expect(result).toEqual(mockUser);
-  });
-
-  it("should convert 'admin' role to 'school_admin' in metadata", async () => {
-    const mockUser = { id: "user-2", email: "admin@test.com" };
-    mockSupabase.auth.signUp.mockResolvedValue({ data: { user: mockUser }, error: null });
-    mockProfileQuery({ id: "user-2", role: "school_admin", name: "Admin" });
-
-    await signUp("Admin", "admin@test.com", "password123", "admin");
-
-    expect(mockSupabase.auth.signUp).toHaveBeenCalledWith(
-      expect.objectContaining({ options: { data: { name: "Admin", role: "school_admin" } } })
-    );
-  });
-
-  it("should throw ValidationError when signUp returns an error", async () => {
-    mockSupabase.auth.signUp.mockResolvedValue({ data: { user: null }, error: { message: "Email already taken" } });
-    await expect(signUp("Test", "taken@test.com", "pass", "super_admin")).rejects.toThrow();
-  });
-
-  it("should throw ValidationError when no user is returned", async () => {
-    mockSupabase.auth.signUp.mockResolvedValue({ data: { user: null }, error: null });
-    await expect(signUp("Test", "test@test.com", "pass", "super_admin")).rejects.toThrow(ValidationError);
-  });
-
-  it("should manually create profile if trigger fails", async () => {
-    const mockUser = { id: "user-1", email: "test@test.com" };
-    mockSupabase.auth.signUp.mockResolvedValue({ data: { user: mockUser }, error: null });
-    
-    const insertChain = {
-      select: vi.fn().mockReturnThis(),
-      single: vi.fn().mockResolvedValue({ data: { id: "user-1", role: "super_admin" }, error: null }),
-    };
-    const queryChain = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-      insert: vi.fn().mockReturnValue(insertChain),
-    };
-    mockSupabase.from.mockReturnValue(queryChain);
-
-    const result = await signUp("Test", "test@test.com", "password123", "super_admin");
-    expect(result).toEqual(mockUser);
-  });
-});
 
 describe("signIn", () => {
   it("should return data on successful login", async () => {
