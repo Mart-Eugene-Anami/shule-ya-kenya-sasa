@@ -43,11 +43,18 @@ const parseFlexibleDate = (dateStr: string): string | null => {
   return null;
 };
 
+/**
+ * Students of a school.
+ *
+ * - With no options, returns EVERY student. Supabase answers at most 1,000 rows per request, so
+ *   this reads them in pages of 1,000 (a school can have well over that many learners).
+ * - With options, returns just the requested page.
+ */
 export const getStudents = async (schoolId: string, options?: PaginationOptions): Promise<PaginatedResponse<Student>> => {
-  // Build base query
-  let query = supabase
-    .from("students")
-    .select(`
+  const baseQuery = () =>
+    supabase
+      .from("students")
+      .select(`
       *,
       grade:grades!students_grade_id_fkey (
         id,
@@ -62,17 +69,39 @@ export const getStudents = async (schoolId: string, options?: PaginationOptions)
         grade_id
       )
     `, { count: 'exact' })
-    .eq("school_id", schoolId);
+      .eq("school_id", schoolId);
 
-  // Apply pagination
-  query = applyPagination(query, options);
+  let data: any[] = [];
+  let count: number | null = 0;
 
-  const { data, error, count } = await query;
-  
-  if (error) {
-    throw handleSupabaseError(error);
+  if (options) {
+    // One requested page
+    const { data: pageData, error, count: pageCount } = await applyPagination(baseQuery(), options);
+    if (error) {
+      throw handleSupabaseError(error);
+    }
+    data = pageData || [];
+    count = pageCount;
+  } else {
+    // Everything, page by page (stable order so no row is skipped or repeated between pages)
+    const PAGE_SIZE = 1000;
+    let from = 0;
+    for (;;) {
+      const { data: pageData, error, count: pageCount } = await baseQuery()
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) {
+        throw handleSupabaseError(error);
+      }
+      const rows = pageData || [];
+      data.push(...rows);
+      count = pageCount ?? data.length;
+      if (rows.length < PAGE_SIZE) break;
+      from += PAGE_SIZE;
+    }
   }
-  
+
   const students = (data || []).map((student: any) => {
     // Handle potentially array-typed relations
     const gradeData = Array.isArray(student.grade) ? student.grade[0] : student.grade;
@@ -115,7 +144,7 @@ export const getStudents = async (schoolId: string, options?: PaginationOptions)
   return formatPaginatedResponse(
     students,
     options?.page || 1,
-    options?.pageSize || 20,
+    options ? (options.pageSize || 20) : Math.max(students.length, 1),
     count || 0
   );
 };
