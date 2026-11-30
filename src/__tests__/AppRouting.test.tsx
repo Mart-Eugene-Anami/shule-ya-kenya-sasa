@@ -37,10 +37,6 @@ const pageModules = [
 // Mock all page-level imports to render simple markers
 vi.mock("../pages/Index", () => ({ default: () => <div data-testid="page-index">Index Page</div> }));
 vi.mock("../pages/auth/Login", () => ({ default: () => <div data-testid="page-login">Login Page</div> }));
-vi.mock("../pages/auth/MultiStepRegister", () => ({ default: () => <div data-testid="page-register">Register Page</div> }));
-vi.mock("../pages/auth/SuperAdminRegister", () => ({ default: () => <div data-testid="page-super-register">Super Admin Register</div> }));
-vi.mock("../pages/auth/InviteRegistration", () => ({ default: () => <div data-testid="page-invite">Invite Registration</div> }));
-vi.mock("../pages/auth/RegisterConfirm", () => ({ default: () => <div data-testid="page-confirm">Register Confirm</div> }));
 vi.mock("../pages/auth/ForgotPassword", () => ({ default: () => <div data-testid="page-forgot">Forgot Password</div> }));
 vi.mock("../pages/auth/ResetPassword", () => ({ default: () => <div data-testid="page-reset">Reset Password</div> }));
 vi.mock("../pages/Unauthorized", () => ({ default: () => <div data-testid="page-unauthorized">Unauthorized</div> }));
@@ -69,7 +65,6 @@ vi.mock("../pages/AcademicSettings", () => ({ default: () => <div data-testid="p
 vi.mock("../pages/AcademicSetup", () => ({ default: () => <div data-testid="page-academic-setup">Academic Setup</div> }));
 vi.mock("../pages/CurriculumSetup", () => ({ default: () => <div data-testid="page-curriculum-setup">Curriculum Setup</div> }));
 vi.mock("../pages/SuperAdminDashboard", () => ({ default: () => <div data-testid="page-super-admin">Super Admin</div> }));
-vi.mock("../pages/schools/CreateSchool", () => ({ default: () => <div data-testid="page-create-school">Create School</div> }));
 vi.mock("../pages/schools/SchoolView", () => ({ default: () => <div data-testid="page-school-view">School View</div> }));
 vi.mock("../pages/MarkEntry", () => ({ default: () => <div data-testid="page-mark-entry">Mark Entry</div> }));
 vi.mock("../pages/StudentHistory", () => ({ default: () => <div data-testid="page-student-history">Student History</div> }));
@@ -93,6 +88,9 @@ vi.mock("../contexts/BulkUploadContext", () => ({
 }));
 vi.mock("../components/students/BulkUploadProgressPanel", () => ({
   default: () => null,
+}));
+vi.mock("../components/timetable/TimetableGenerationStatus", () => ({
+  TimetableGenerationStatus: () => null,
 }));
 
 // Mock Toasters
@@ -199,12 +197,15 @@ describe("App Routing", () => {
       });
     });
 
-    it("renders register page at /register", async () => {
-      renderApp("/register");
-      await waitFor(() => {
-        expect(screen.getByTestId("page-register")).toBeInTheDocument();
-      });
-    });
+    it.each(["/register", "/super-admin-register", "/invite/some-token", "/confirm", "/create-school"])(
+      "no longer exposes the removed sign-up / invite page at %s",
+      async (path) => {
+        renderApp(path);
+        await waitFor(() => {
+          expect(screen.getByTestId("page-not-found")).toBeInTheDocument();
+        });
+      }
+    );
 
     it("renders forgot password at /forgot-password", async () => {
       renderApp("/forgot-password");
