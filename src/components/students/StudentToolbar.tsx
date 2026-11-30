@@ -1,4 +1,3 @@
-
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, Search, Upload } from "lucide-react";
@@ -6,8 +5,9 @@ import { Plus, Search, Upload } from "lucide-react";
 interface StudentToolbarProps {
   search: string;
   onSearchChange: (value: string) => void;
-  onAddStudent: () => void;
-  onBulkImport: () => void;
+  /** Leave out to hide the button (for example, for teachers, who cannot add students). */
+  onAddStudent?: () => void;
+  onBulkImport?: () => void;
 }
 
 const StudentToolbar = ({
@@ -28,23 +28,29 @@ const StudentToolbar = ({
         />
       </div>
       <div className="flex gap-2 w-full sm:w-auto">
-        <Button
-          className="bg-school-primary hover:bg-school-secondary"
-          onClick={onAddStudent}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add Student
-        </Button>
-        <Button
-          variant="outline"
-          onClick={onBulkImport}
-        >
-          <Upload className="mr-2 h-4 w-4" />
-          Bulk Import
-        </Button>
+        {onAddStudent && (
+          <Button
+            className="bg-school-primary hover:bg-school-secondary"
+            onClick={onAddStudent}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Add Student
+          </Button>
+        )}
+        {onBulkImport && (
+          <Button
+            variant="outline"
+            onClick={onBulkImport}
+          >
+            <Upload className="mr-2 h-4 w-4" />
+            Bulk Import
+          </Button>
+        )}
       </div>
     </div>
   );
 };
 
 export default StudentToolbar;
+
+
