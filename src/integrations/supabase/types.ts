@@ -2890,6 +2890,7 @@ export type Database = {
       check_and_transition_terms: { Args: never; Returns: undefined }
       check_super_admin_exists: { Args: never; Returns: boolean }
       check_user_role: { Args: { required_role: string }; Returns: boolean }
+      my_class_size: { Args: never; Returns: number }
       compute_score_from_rubric: {
         Args: { p_raw_mark: number; p_rubric_id: string }
         Returns: {
